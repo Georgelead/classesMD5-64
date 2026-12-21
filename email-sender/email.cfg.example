@@ -1,0 +1,18 @@
+# Copy this file to email.cfg and fill in your mailbox settings.
+
+# Gmail still uses SMTP AUTH with an app password:
+# METHOD=smtp
+# SMTP_SERVER=smtp.gmail.com
+# SMTP_PASS=your-app-password
+
+# Outlook.com, Hotmail, and Microsoft 365 reject mailbox passwords.
+# Use Microsoft sign-in instead:
+METHOD=oauth
+SMTP_SERVER=smtp-mail.outlook.com
+SMTP_PORT=587
+SMTP_SSL=true
+SMTP_USER=you@example.com
+SMTP_PASS=
+FROM=you@example.com
+FROM_NAME=Send Email
+CLIENT_ID=your-microsoft-app-client-id
