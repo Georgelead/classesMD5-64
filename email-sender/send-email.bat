@@ -26,8 +26,14 @@ set "CLI_SSL="
 set "CLI_USER="
 set "CLI_FROM="
 set "CLI_FROM_NAME="
+set "CLI_METHOD="
+set "CLI_CLIENT_ID="
+set "MAIL_METHOD="
+set "MAIL_CLIENT_ID="
+set "MAIL_LOGIN="
 set "SETUP_MODE="
 set "SHOW_HELP="
+set "LOGIN_MODE="
 set "TEMP_BODY="
 set "EXITCODE=0"
 
@@ -38,6 +44,7 @@ if errorlevel 1 goto :fail
 :after_parse
 if defined SHOW_HELP goto :help
 if defined SETUP_MODE goto :setup
+if defined LOGIN_MODE goto :login
 
 if not exist "%ENGINE%" (
   echo Could not find send-email.ps1 next to this batch file.
@@ -84,6 +91,7 @@ if /i "%ARG%"=="/?" goto :arg_help
 if /i "%ARG%"=="/setup" goto :arg_setup
 if /i "%ARG%"=="/dryrun" goto :arg_dryrun
 if /i "%ARG%"=="/html" goto :arg_html
+if /i "%ARG%"=="/login" goto :arg_login
 
 if /i "%ARG%"=="/to" goto :arg_to
 if /i "%ARG%"=="/cc" goto :arg_cc
@@ -100,6 +108,8 @@ if /i "%ARG%"=="/ssl" goto :arg_ssl
 if /i "%ARG%"=="/user" goto :arg_user
 if /i "%ARG%"=="/preset" goto :arg_preset
 if /i "%ARG%"=="/config" goto :arg_config
+if /i "%ARG%"=="/method" goto :arg_method
+if /i "%ARG%"=="/clientid" goto :arg_clientid
 
 echo Unknown option: %ARG%
 echo Run send-email.bat /help for usage.
@@ -122,6 +132,11 @@ goto :parse_args
 
 :arg_html
 set "MAIL_HTML=true"
+shift
+goto :parse_args
+
+:arg_login
+set "LOGIN_MODE=1"
 shift
 goto :parse_args
 
@@ -236,6 +251,22 @@ shift
 shift
 goto :parse_args
 
+:arg_method
+if "%~2"=="" goto :missing_value
+set "MAIL_METHOD=%~2"
+set "CLI_METHOD=1"
+shift
+shift
+goto :parse_args
+
+:arg_clientid
+if "%~2"=="" goto :missing_value
+set "MAIL_CLIENT_ID=%~2"
+set "CLI_CLIENT_ID=1"
+shift
+shift
+goto :parse_args
+
 :missing_value
 echo Missing value for %ARG%
 exit /b 1
@@ -272,6 +303,8 @@ if /i "%CFG_KEY%"=="SMTP_USER" if not defined MAIL_SMTP_USER if not defined CLI_
 if /i "%CFG_KEY%"=="SMTP_PASS" if not defined MAIL_SMTP_PASS set "MAIL_SMTP_PASS=%CFG_VAL%"
 if /i "%CFG_KEY%"=="FROM" if not defined MAIL_FROM if not defined CLI_FROM set "MAIL_FROM=%CFG_VAL%"
 if /i "%CFG_KEY%"=="FROM_NAME" if not defined MAIL_FROM_NAME if not defined CLI_FROM_NAME set "MAIL_FROM_NAME=%CFG_VAL%"
+if /i "%CFG_KEY%"=="METHOD" if not defined MAIL_METHOD if not defined CLI_METHOD set "MAIL_METHOD=%CFG_VAL%"
+if /i "%CFG_KEY%"=="CLIENT_ID" if not defined MAIL_CLIENT_ID if not defined CLI_CLIENT_ID set "MAIL_CLIENT_ID=%CFG_VAL%"
 goto :eof
 
 :ltrim
@@ -298,12 +331,14 @@ if /i "%MAIL_PRESET%"=="outlook" (
   set "MAIL_SMTP_SERVER=smtp-mail.outlook.com"
   if not defined CLI_PORT set "MAIL_SMTP_PORT=587"
   if not defined CLI_SSL set "MAIL_SMTP_SSL=true"
+  if not defined CLI_METHOD set "MAIL_METHOD=oauth"
   goto :eof
 )
 if /i "%MAIL_PRESET%"=="office365" (
   set "MAIL_SMTP_SERVER=smtp.office365.com"
   if not defined CLI_PORT set "MAIL_SMTP_PORT=587"
   if not defined CLI_SSL set "MAIL_SMTP_SSL=true"
+  if not defined CLI_METHOD set "MAIL_METHOD=oauth"
   goto :eof
 )
 echo Unknown preset: %MAIL_PRESET%
@@ -314,6 +349,12 @@ exit /b 1
 if not defined MAIL_SMTP_PORT set "MAIL_SMTP_PORT=587"
 if not defined MAIL_SMTP_SSL set "MAIL_SMTP_SSL=true"
 if not defined MAIL_FROM if defined MAIL_SMTP_USER set "MAIL_FROM=%MAIL_SMTP_USER%"
+if not defined MAIL_METHOD if defined MAIL_SMTP_SERVER (
+  echo %MAIL_SMTP_SERVER% | findstr /i "outlook.com office365.com" >nul
+  if not errorlevel 1 set "MAIL_METHOD=oauth"
+)
+if not defined MAIL_METHOD set "MAIL_METHOD=smtp"
+if /i "%MAIL_METHOD%"=="oauth" if not defined MAIL_SMTP_SERVER set "MAIL_SMTP_SERVER=smtp-mail.outlook.com"
 goto :eof
 
 :interactive
@@ -378,6 +419,7 @@ if errorlevel 1 (
 goto :eof
 
 :ensure_password
+if /i "%MAIL_METHOD%"=="oauth" goto :eof
 if not defined MAIL_SMTP_USER goto :eof
 if defined MAIL_SMTP_PASS goto :eof
 if defined MAIL_DRYRUN goto :eof
@@ -395,6 +437,27 @@ exit /b %ERRORLEVEL%
 :cleanup
 if defined TEMP_BODY if exist "%TEMP_BODY%" del /q "%TEMP_BODY%" >nul 2>&1
 goto :eof
+
+:login
+if not exist "%ENGINE%" (
+  echo Could not find send-email.ps1 next to this batch file.
+  exit /b 1
+)
+call :load_config
+where powershell >nul 2>&1
+if errorlevel 1 (
+  echo PowerShell was not found. This program needs Windows PowerShell.
+  exit /b 1
+)
+if not defined MAIL_CLIENT_ID (
+  echo CLIENT_ID is missing.
+  echo Add the Microsoft app client ID to email.cfg, or pass /clientid.
+  echo See README.md for the app registration steps.
+  exit /b 1
+)
+set "MAIL_LOGIN=true"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ENGINE%"
+exit /b %ERRORLEVEL%
 
 :setup
 echo Create email.cfg
@@ -417,6 +480,9 @@ set /p "SETUP_USER=SMTP username: "
 set /p "SETUP_FROM=From address [%SETUP_USER%]: "
 if not defined SETUP_FROM set "SETUP_FROM=%SETUP_USER%"
 set /p "SETUP_FROM_NAME=From display name: "
+set "SETUP_CLIENT_ID="
+if /i "%SETUP_PRESET%"=="outlook" set /p "SETUP_CLIENT_ID=Microsoft app client ID: "
+if /i "%SETUP_PRESET%"=="office365" set /p "SETUP_CLIENT_ID=Microsoft app client ID: "
 if exist "%CONFIG_FILE%" (
   set "SETUP_OVERWRITE="
   set /p "SETUP_OVERWRITE=email.cfg already exists. Overwrite? (y/n): "
@@ -442,8 +508,19 @@ if not defined SETUP_FROM (
 >> "%CONFIG_FILE%" echo SMTP_PASS=
 >> "%CONFIG_FILE%" echo FROM=%SETUP_FROM%
 >> "%CONFIG_FILE%" echo FROM_NAME=%SETUP_FROM_NAME%
+if /i "%SETUP_PRESET%"=="outlook" >> "%CONFIG_FILE%" echo METHOD=oauth
+if /i "%SETUP_PRESET%"=="office365" >> "%CONFIG_FILE%" echo METHOD=oauth
+if /i "%SETUP_PRESET%"=="outlook" >> "%CONFIG_FILE%" echo CLIENT_ID=%SETUP_CLIENT_ID%
+if /i "%SETUP_PRESET%"=="office365" >> "%CONFIG_FILE%" echo CLIENT_ID=%SETUP_CLIENT_ID%
 echo Saved %CONFIG_FILE%
+if /i "%SETUP_PRESET%"=="outlook" goto :setup_oauth_done
+if /i "%SETUP_PRESET%"=="office365" goto :setup_oauth_done
 echo Add an app password to SMTP_PASS only if you want unattended sending.
+exit /b 0
+
+:setup_oauth_done
+echo Outlook and Microsoft 365 reject mailbox passwords for SMTP.
+echo Put your app registration client ID in CLIENT_ID, then run send-email.bat /login
 exit /b 0
 
 :help
@@ -471,13 +548,17 @@ echo   /port NUMBER        SMTP port ^(default 587^)
 echo   /ssl true^|false     Use TLS ^(default true^)
 echo   /user NAME          SMTP username
 echo   /preset NAME        gmail, outlook, or office365
+echo   /method NAME        smtp or oauth
+echo   /clientid ID        Microsoft app client ID for Outlook sign-in
 echo   /config FILE        Config file ^(default email.cfg^)
 echo   /dryrun             Show the message and do not send
+echo   /login              Sign in to Microsoft for Outlook sending
 echo   /setup              Create email.cfg
 echo   /help               Show this help
 echo.
-echo Config file keys: SMTP_SERVER, SMTP_PORT, SMTP_SSL, SMTP_USER, SMTP_PASS, FROM, FROM_NAME
+echo Config file keys: SMTP_SERVER, SMTP_PORT, SMTP_SSL, SMTP_USER, SMTP_PASS, FROM, FROM_NAME, METHOD, CLIENT_ID
 echo Password may also be supplied in the MAIL_SMTP_PASS environment variable.
+echo Outlook and Microsoft 365 need METHOD=oauth and CLIENT_ID. Mailbox passwords are rejected.
 echo Use port 587 with SSL/TLS. Port 465 implicit TLS is not supported.
 exit /b 0
 

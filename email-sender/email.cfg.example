@@ -1,16 +1,18 @@
 # Copy this file to email.cfg and fill in your mailbox settings.
-# Leave SMTP_PASS empty to be prompted, or set it only on your own PC.
-# Prefer an app password when your mail provider offers one.
 
-# Presets you can also pass on the command line with /preset:
-#   gmail      smtp.gmail.com:587
-#   outlook    smtp-mail.outlook.com:587
-#   office365  smtp.office365.com:587
+# Gmail still uses SMTP AUTH with an app password:
+# METHOD=smtp
+# SMTP_SERVER=smtp.gmail.com
+# SMTP_PASS=your-app-password
 
-SMTP_SERVER=smtp.office365.com
+# Outlook.com, Hotmail, and Microsoft 365 reject mailbox passwords.
+# Use Microsoft sign-in instead:
+METHOD=oauth
+SMTP_SERVER=smtp-mail.outlook.com
 SMTP_PORT=587
 SMTP_SSL=true
 SMTP_USER=you@example.com
 SMTP_PASS=
 FROM=you@example.com
 FROM_NAME=Send Email
+CLIENT_ID=your-microsoft-app-client-id
