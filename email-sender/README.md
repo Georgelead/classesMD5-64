@@ -13,15 +13,19 @@ Microsoft returns `535 5.7.139` and `basic authentication is disabled` when a
 program signs in with the mailbox password or an app password. That password
 login is turned off.
 
-1. Open [Microsoft Entra app registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade).
-2. Create a registration.
-3. Choose **Accounts in any organizational directory and personal Microsoft accounts**.
-4. Leave the redirect URI empty.
-5. After the app is created, open **Authentication** and set **Allow public client flows** to **Yes**.
-6. Open **API permissions**, add a delegated permission for **Office 365 Exchange Online**, and select **SMTP.Send**.
-7. Copy the **Application (client) ID**.
-8. Copy `email.cfg.example` to `email.cfg`, then set `FROM`, `SMTP_USER`, and `CLIENT_ID`.
-9. Sign in once:
+The app list starts empty. Create one registration. A personal Outlook.com
+account cannot register an app until it has a free Microsoft Entra directory.
+
+1. Open [Microsoft Entra app registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) and sign in.
+2. If Microsoft says apps cannot be created outside a directory, create a free Azure account at [azure.microsoft.com/free](https://azure.microsoft.com/free/). That creates a Default Directory. A paid plan is not required for this registration. Then open the app registrations page again.
+3. Select **New registration**.
+4. Choose **Accounts in any organizational directory and personal Microsoft accounts**.
+5. Leave the redirect URI empty, then select **Register**.
+6. After the app is created, open **Authentication** and set **Allow public client flows** to **Yes**.
+7. Open **API permissions**, add a delegated permission for **Office 365 Exchange Online**, and select **SMTP.Send**. If that API is not listed, continue anyway: Microsoft asks for `SMTP.Send` during sign-in.
+8. Copy the **Application (client) ID**.
+9. Copy `email.cfg.example` to `email.cfg`, then set `FROM`, `SMTP_USER`, and `CLIENT_ID`.
+10. Sign in once:
 
 ```bat
 send-email.bat /login
