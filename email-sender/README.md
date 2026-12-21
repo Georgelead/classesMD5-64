@@ -15,10 +15,11 @@ login is turned off.
 
 The app list starts empty. Create one registration. A personal Outlook.com
 account cannot register an app until it has a free Microsoft Entra directory.
+On a Chinese portal the button is **新增註冊**, not "New registration".
 
 1. Open [Microsoft Entra app registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) and sign in.
-2. If Microsoft says apps cannot be created outside a directory, create a free Azure account at [azure.microsoft.com/free](https://azure.microsoft.com/free/). That creates a Default Directory. A paid plan is not required for this registration. Then open the app registrations page again.
-3. Select **New registration**.
+2. If **New registration** / **新增註冊** is missing, the personal account has no directory. Create a free Azure account at [azure.microsoft.com/free](https://azure.microsoft.com/free/). That creates a Default Directory. A paid plan is not required for this registration. Then open the app registrations page again and switch to that directory from the account menu.
+3. Select **New registration** or **新增註冊**.
 4. Choose **Accounts in any organizational directory and personal Microsoft accounts**.
 5. Leave the redirect URI empty, then select **Register**.
 6. After the app is created, open **Authentication** and set **Allow public client flows** to **Yes**.
